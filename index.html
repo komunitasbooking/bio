@@ -21,8 +21,11 @@
 
     <script>
         const baseUrl = "https://script.google.com/macros/s/AKfycby1XauCHcP8WKdwqfxgYRXNsQM0-4paIagN3SHJ_lzUX3lkJ7V9D0IhoUXJhAofTaX1LA/exec";
-        const params  = window.location.search;                       // "" atau "?nama=sensen"
-        const nama    = new URLSearchParams(params).get("nama");
+        const qs     = new URLSearchParams(window.location.search);
+        const nama   = qs.get("nama");
+        const token  = qs.get("tkn") || (function () { try { return localStorage.getItem("sessionId") || ""; } catch (e) { return ""; } })();
+        const params = nama ? "?nama=" + encodeURIComponent(nama) : "";   // token tidak ikut ke alamat iframe
+        if (qs.get("tkn")) history.replaceState(null, "", window.location.pathname + params);   // hapus token dari kolom alamat
 
         const frame  = document.getElementById("bioFrame");
         const loader = document.getElementById("loader");
@@ -56,7 +59,14 @@
             try {
                 if (!/\.googleusercontent\.com$/.test(new URL(e.origin).hostname)) return;
             } catch (err) { return; }
-            if (e.data && e.data.type === "cv-ready") siap();
+            if (e.data && e.data.type === "cv-ready") {
+                siap();
+                try {                                                   // kirim sesi hanya ke halaman CV di dalam iframe kita
+                    if (token && e.source && e.source.top === window) {
+                        e.source.postMessage({ type: "cv-token", token: token }, e.origin);
+                    }
+                } catch (err) {}
+            }
         });
 
         if ("serviceWorker" in navigator) {
